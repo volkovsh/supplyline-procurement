@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SupplyLine — заявки на снабжение</title>
+    <style>
+        :root {
+            --bg: #0f1419;
+            --card: #1a2332;
+            --text: #e7ecf3;
+            --muted: #8b9cb3;
+            --accent: #3d8bfd;
+            --ok: #3fb950;
+            --err: #f85149;
+            --border: #30363d;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: ui-sans-serif, system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+        header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            background: var(--card);
+        }
+        header h1 { font-size: 1.15rem; margin: 0; font-weight: 600; }
+        header p { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.875rem; }
+        main { max-width: 52rem; margin: 0 auto; padding: 1.5rem; }
+        section {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.25rem;
+            margin-bottom: 1.25rem;
+        }
+        section h2 {
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--muted);
+            margin: 0 0 1rem;
+        }
+        label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.25rem; }
+        input {
+            width: 100%;
+            max-width: 22rem;
+            padding: 0.5rem 0.65rem;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            margin-bottom: 0.75rem;
+        }
+        button {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            margin-right: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+        button.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+        button:hover { filter: brightness(1.08); }
+        pre, .out {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            font-size: 0.8rem;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            margin-top: 0.75rem;
+        }
+        .status { font-size: 0.8rem; margin-top: 0.5rem; }
+        .status.ok { color: var(--ok); }
+        .status.err { color: var(--err); }
+        a { color: var(--accent); }
+        .row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
+        .row > div { flex: 1; min-width: 10rem; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>SupplyLine</h1>
+    <p>Офисные заявки на снабжение · API профиля на этом же хосте · заявки на порту 8081</p>
+</header>
+<main>
+    <section>
+        <h2>Сессия</h2>
+        <p style="color:var(--muted);font-size:0.875rem;margin:0 0 1rem;">
+            Подробности эндпоинтов и инфраструктуры — в репозитории: <code>docs/BACKEND.md</code>
+        </p>
+        <div class="row">
+            <div>
+                <label for="regEmail">Email</label>
+                <input id="regEmail" type="email" autocomplete="username" placeholder="you@company.ru">
+            </div>
+            <div>
+                <label for="regPass">Пароль (от 8 символов)</label>
+                <input id="regPass" type="password" autocomplete="new-password">
+            </div>
+            <div>
+                <label for="regName">Имя (необязательно)</label>
+                <input id="regName" type="text" placeholder="Иван">
+            </div>
+        </div>
+        <button type="button" id="btnReg">Зарегистрироваться</button>
+        <div class="row" style="margin-top:1rem;">
+            <div>
+                <label for="loginEmail">Email</label>
+                <input id="loginEmail" type="email" autocomplete="username">
+            </div>
+            <div>
+                <label for="loginPass">Пароль</label>
+                <input id="loginPass" type="password" autocomplete="current-password">
+            </div>
+        </div>
+        <button type="button" id="btnLogin">Войти</button>
+        <button type="button" class="secondary" id="btnLogout">Выйти</button>
+        <div id="authStatus" class="status"></div>
+        <pre id="authOut" class="out" hidden></pre>
+    </section>
+
+    <section>
+        <h2>Профиль участника</h2>
+        <div class="row">
+            <div>
+                <label for="memberId">ID участника</label>
+                <input id="memberId" type="number" min="1" placeholder="1">
+            </div>
+        </div>
+        <button type="button" id="btnMember">Загрузить профиль</button>
+        <div id="memberStatus" class="status"></div>
+        <pre id="memberOut" class="out" hidden></pre>
+    </section>
+
+    <section>
+        <h2>Заявка на снабжение</h2>
+        <p style="color:var(--muted);font-size:0.875rem;margin:0 0 1rem;">
+            Запросы идут на <strong id="reqBaseLabel"></strong> (CORS разрешён с этого origin).
+        </p>
+        <div class="row">
+            <div>
+                <label for="sku">Код SKU</label>
+                <input id="sku" value="CANC-A4-500">
+            </div>
+            <div>
+                <label for="qty">Количество</label>
+                <input id="qty" type="number" min="1" value="2">
+            </div>
+            <div>
+                <label for="amount">Сумма</label>
+                <input id="amount" type="text" value="1200.00">
+            </div>
+        </div>
+        <button type="button" id="btnCreateReq">Создать заявку</button>
+        <div class="row" style="margin-top:1rem;">
+            <div>
+                <label for="reqId">ID заявки</label>
+                <input id="reqId" type="number" min="1" placeholder="1">
+            </div>
+        </div>
+        <button type="button" id="btnGetReq">Показать заявку</button>
+        <div id="reqStatus" class="status"></div>
+        <pre id="reqOut" class="out" hidden></pre>
+    </section>
+
+    <section>
+        <h2>Ссылки</h2>
+        <p style="margin:0;font-size:0.875rem;">
+            <a href="/swagger-ui.html">Swagger (профили)</a>
+            · <a id="linkSwaggerReq" href="#">Swagger (заявки)</a>
+        </p>
+    </section>
+</main>
+
+<script>
+    /** База URL сервиса заявок. В Docker с браузера на хосте оставьте localhost:8081. */
+    const API_REQUISITIONS = window.API_REQUISITIONS || 'http://localhost:8081';
+
+    const $ = (id) => document.getElementById(id);
+
+    function token() {
+        return localStorage.getItem('supplyline_jwt');
+    }
+
+    function setToken(t) {
+        if (t) localStorage.setItem('supplyline_jwt', t);
+        else localStorage.removeItem('supplyline_jwt');
+    }
+
+    function show(el, text, ok) {
+        el.textContent = text;
+        el.className = 'status ' + (ok ? 'ok' : 'err');
+    }
+
+    function showJson(preId, data) {
+        const pre = $(preId);
+        pre.hidden = false;
+        pre.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+    }
+
+    async function apiIdentity(path, options = {}) {
+        const headers = { 'Content-Type': 'application/json', ...options.headers };
+        const t = token();
+        if (t) headers['Authorization'] = 'Bearer ' + t;
+        const res = await fetch(path, { ...options, headers });
+        const text = await res.text();
+        let body;
+        try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+        if (!res.ok) throw new Error(typeof body === 'object' && body?.error ? body.error : res.status + ' ' + text);
+        return body;
+    }
+
+    async function apiRequisitions(path, options = {}) {
+        const headers = { 'Content-Type': 'application/json', ...options.headers };
+        const res = await fetch(API_REQUISITIONS + path, { ...options, headers });
+        const text = await res.text();
+        let body;
+        try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+        if (!res.ok) throw new Error(res.status + ' ' + text);
+        return body;
+    }
+
+    $('reqBaseLabel').textContent = API_REQUISITIONS;
+    $('linkSwaggerReq').href = API_REQUISITIONS + '/swagger-ui.html';
+
+    $('btnReg').onclick = async () => {
+        try {
+            const body = await apiIdentity('/api/auth/register', {
+                method: 'POST',
+                body: JSON.stringify({
+                    email: $('regEmail').value.trim(),
+                    password: $('regPass').value,
+                    displayName: $('regName').value.trim() || null
+                })
+            });
+            show($('authStatus'), 'Регистрация успешна. Войдите или используйте ответ ниже.', true);
+            showJson('authOut', body);
+        } catch (e) {
+            show($('authStatus'), e.message, false);
+            $('authOut').hidden = true;
+        }
+    };
+
+    $('btnLogin').onclick = async () => {
+        try {
+            const body = await apiIdentity('/api/auth/login', {
+                method: 'POST',
+                body: JSON.stringify({
+                    email: $('loginEmail').value.trim(),
+                    password: $('loginPass').value
+                })
+            });
+            setToken(body.token);
+            show($('authStatus'), 'JWT сохранён в localStorage.', true);
+            showJson('authOut', { type: body.type, token_preview: body.token?.slice(0, 24) + '…' });
+        } catch (e) {
+            show($('authStatus'), e.message, false);
+            $('authOut').hidden = true;
+        }
+    };
+
+    $('btnLogout').onclick = () => {
+        setToken(null);
+        show($('authStatus'), 'Токен удалён.', true);
+        $('authOut').hidden = true;
+    };
+
+    $('btnMember').onclick = async () => {
+        const id = $('memberId').value;
+        if (!id) {
+            show($('memberStatus'), 'Укажите id', false);
+            return;
+        }
+        try {
+            const body = await apiIdentity('/api/members/' + encodeURIComponent(id));
+            show($('memberStatus'), 'OK', true);
+            showJson('memberOut', body);
+        } catch (e) {
+            show($('memberStatus'), e.message, false);
+            $('memberOut').hidden = true;
+        }
+    };
+
+    $('btnCreateReq').onclick = async () => {
+        try {
+            const body = await apiRequisitions('/api/requisitions', {
+                method: 'POST',
+                body: JSON.stringify({
+                    productCode: $('sku').value.trim(),
+                    quantity: parseInt($('qty').value, 10),
+                    totalAmount: parseFloat(String($('amount').value).replace(',', '.'))
+                })
+            });
+            show($('reqStatus'), 'Заявка создана', true);
+            showJson('reqOut', body);
+            if (body.id) $('reqId').value = body.id;
+        } catch (e) {
+            show($('reqStatus'), e.message, false);
+            $('reqOut').hidden = true;
+        }
+    };
+
+    $('btnGetReq').onclick = async () => {
+        const id = $('reqId').value;
+        if (!id) {
+            show($('reqStatus'), 'Укажите id заявки', false);
+            return;
+        }
+        try {
+            const body = await apiRequisitions('/api/requisitions/' + encodeURIComponent(id));
+            show($('reqStatus'), 'OK', true);
+            showJson('reqOut', body);
+        } catch (e) {
+            show($('reqStatus'), e.message, false);
+            $('reqOut').hidden = true;
+        }
+    };
+</script>
+</body>
+</html>
